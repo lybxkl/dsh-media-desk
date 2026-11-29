@@ -111,7 +111,7 @@ It works with TikTok, Instagram, YouTube and X as well as Chinese platforms (Red
 <tr>
 <td valign="top" width="38%">
 <p><b>See what worked, and keep doing it.</b></p>
-<p>Enter numbers by hand, paste a CSV, or import your own account. You'll see daily views, a breakdown by platform and your top pieces in one place.</p>
+<p>Enter numbers by hand, paste a CSV, fetch creator-center data, or import your own account. You'll see daily views, a breakdown by platform and your top pieces in one place.</p>
 <p>Turn a suggestion into a writing rule with one click and it applies to everything you write next. Rules can be exported as a DeepSeek Harness skill.</p>
 </td>
 <td>
@@ -196,6 +196,7 @@ The plugin is free and ships with no API keys. Anything that uses a model runs o
 | **Script** | The model you've set up in DeepSeek Harness | A structural outline only |
 | **Cover, images, storyboard** | Your image API key, or a registered DSH subscription image tool, selected in settings | Script and storyboard text still work, and the cover is made from text |
 | **Account import** (optional) | Monid, a third-party data service billed per request. Under a cent per TikTok, Instagram or X account; about $0.02 for RedNote | Enter numbers by hand, or paste posts to learn a style |
+| **Creator-center fetch** (optional) | Local ego browser, signed in to RedNote, Bilibili and Douyin creator centers | Manual entry, CSV and Monid import still work |
 
 Images work with any service compatible with the OpenAI Images API (`POST {endpoint}/images/generations`), and with Alibaba Bailian: Qwen-Image uses the sync endpoint, while Wan 2.5 and earlier use the async task API. OpenAI, xAI, Volcengine Ark, Zhipu, SiliconFlow, Alibaba Bailian, Bailian Token Plan and Bailian Wan (async) come pre-filled, or you can add a custom endpoint. Click **Generate test image** to check that it works. Each draft makes 9 images by default, and you can change that; you can also uncheck **Draw images** before **Draft it** to get text only this time, and draw individual images later. Your key is stored only in the local `settings.json` (file mode 600). It never goes into your content data and is never sent to the text model.
 
@@ -212,6 +213,14 @@ The host must support `tools.executable()`, `tools.selectExecutor().describe()` 
 This is an independent background service operation, not a call on behalf of the visible chat session: it does not inherit that session's restrictions, historical toggles or account affinity. Global host tool policies and current subscription-tool preferences still apply. Approval-required calls without a suitable session fail closed. The tool owns provider/account selection and fallback (for example, Grok may be used when ChatGPT is logged out); Media Desk never falls back to HTTP or adds retries to tool requests.
 
 A pure Code Mode / PTC executor currently rejects direct root image-tool calls and is detected as unavailable. Use a native executor supporting direct calls or HTTP images. Missing tools or unsupported host APIs do not affect existing HTTP functionality.
+
+## Fetch creator-center data
+
+Click **Fetch creator-center data** in Insights to launch the local ego browser and read your RedNote, Bilibili and Douyin creator centers. Install ego first and sign in to each platform there. You do not need to sign in to DeepSeek Harness inside ego: the Host writes the data directly to local Media Desk storage.
+
+RedNote records cumulative values by publication date on the first run and only increments after that. Bilibili and Douyin use yesterday's totals. Repeated runs do not duplicate rows. If ego is missing, a session expires or a page changes, the button shows an error; manual entry, CSV and Monid import remain available.
+
+<br>
 
 ## Import your own account
 

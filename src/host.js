@@ -1,7 +1,7 @@
 // dsh-media-desk host 半片：/media-desk/* 接口、文件服务和模型调用。
 import { createReadStream } from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
-import { access, open, stat, writeFile } from 'node:fs/promises'
+import { access, open, rename, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -96,7 +96,43 @@ function engineLabel(ctx) {
   return info ? info.label : null
 }
 
-async function runScrape(desk) {
+export async function applyScrapeResult(store, desk, result) {
+  if (!result || typeof result !== 'object' || typeof result.date !== 'string' || !Array.isArray(result.rows) || result.rows.length > 500) throw new Error(tr('抓取脚本返回了无效数据'))
+  if (!result.cache || typeof result.cache.notes !== 'object' || typeof result.cache.days !== 'object') throw new Error(tr('抓取脚本返回了无效缓存'))
+  const metrics = result.rows.map((row) => {
+    if (!row || typeof row !== 'object') throw new Error(tr('抓取脚本返回了无效数据'))
+    const date = new Date(row.date)
+    if (!['小红书', 'B站', '抖音'].includes(String(row.platform)) || Number.isNaN(date.getTime())) throw new Error(tr('抓取脚本返回了无效数据'))
+    return {
+      platform: String(row.platform),
+      date: date.toISOString(),
+      views: Math.max(0, Number(row.views) || 0),
+      likes: Math.max(0, Number(row.likes) || 0),
+      comments: Math.max(0, Number(row.comments) || 0),
+      shares: Math.max(0, Number(row.shares) || 0),
+      saves: Math.max(0, Number(row.saves) || 0),
+    }
+  })
+  if (metrics.length) {
+    await store.mutate(tr('创作中心数据 {date}', { date: result.date }), (draft) => {
+      const applied = applyOps(draft, metrics.map(metric => ({ op: 'add_metric', itemId: null, ...metric })))
+      if (applied.errors.length) throw new Error(applied.errors[0])
+      return draft
+    })
+  }
+  const cacheFile = join(desk.storeRoot, 'scrape-cache.json')
+  const temporary = `${cacheFile}.${process.pid}.tmp`
+  await writeFile(temporary, JSON.stringify(result.cache, null, 2), { mode: 0o600 })
+  await rename(temporary, cacheFile)
+  return {
+    date: result.date,
+    written: metrics.length,
+    platforms: result.platforms ?? {},
+    errors: Array.isArray(result.errors) ? result.errors : [],
+  }
+}
+
+async function runScrape(store, desk) {
   if (desk.scraping) throw Object.assign(new Error(tr('上一次抓取还没结束，等它跑完再试')), { status: 409 })
   desk.scraping = true
   try {
@@ -125,7 +161,7 @@ async function runScrape(desk) {
       })
       const match = /^SCRAPE_RESULT (\{[\s\S]+\})$/m.exec(output)
       if (!match) throw new Error(tr('抓取脚本没有给出结果：{tail}', { tail: output.trim().slice(-300) }))
-      return JSON.parse(match[1])
+      return applyScrapeResult(store, desk, JSON.parse(match[1]))
     } finally {
       await input.close().catch(() => {})
     }
@@ -440,7 +476,7 @@ async function route(ctx, store, desk, req, res) {
     }
     case 'style/extract': return json(res, 200, await extractStyle(ctx, store, body))
     case 'scrape': {
-      const result = await runScrape(desk)
+      const result = await runScrape(store, desk)
       return json(res, 200, { ...result, state: await store.read() })
     }
     case 'monid/import': return json(res, 200, await importAccountRoute(ctx, store, desk, body))

@@ -1,23 +1,34 @@
 // 创作中心数据抓取：小红书逐笔记累计转增量，B站/抖音读取昨日汇总。
 // 用法：ego-browser nodejs < scripts/scrape-creator-centers.mjs
 import fs from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { homedir } from 'node:os'
 
 const CACHE_FILE = join(process.env.MEDIA_DESK_HOME ?? join(homedir(), '.dsh', 'media-desk'), 'scrape-cache.json')
-const GUI_URL = process.env.MEDIA_DESK_GUI ?? 'http://127.0.0.1:3080'
-const RUN_DATE = new Date().toLocaleDateString('sv-SE')
+const BEIJING_NOW = new Date(Date.now() + 8 * 60 * 60 * 1000)
+const RUN_DATE = BEIJING_NOW.toISOString().slice(0, 10)
+const YESTERDAY = new Date(BEIJING_NOW.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 
 const summary = { date: RUN_DATE, written: 0, platforms: {}, errors: [] }
 const num = value => Number(String(value ?? '').replace(/,/g, '')) || 0
 const iso = date => new Date(`${date}T12:00:00+08:00`).toISOString()
+const metricSum = metric => ['views', 'likes', 'comments', 'shares', 'saves'].reduce((total, field) => total + (num(metric?.[field])), 0)
 
 async function readCache() {
   try {
     const saved = JSON.parse(await fs.readFile(CACHE_FILE, 'utf8'))
-    return { notes: {}, days: {}, ...saved, notes: saved.notes ?? {}, days: saved.days ?? {} }
+    let notes = saved.notes ?? {}
+    if (!saved.version || Number(saved.version) < 2) {
+      const migrated = {}
+      for (const [key, value] of Object.entries(notes)) {
+        const stableKey = key.replace(/^(xhs:\d{4}-\d{2}-\d{2}:.*):\d+$/, '$1')
+        if (!migrated[stableKey] || metricSum(value) > metricSum(migrated[stableKey])) migrated[stableKey] = value
+      }
+      notes = migrated
+    }
+    return { version: 2, notes, days: saved.days ?? {} }
   } catch {
-    return { notes: {}, days: {} }
+    return { version: 2, notes: {}, days: {} }
   }
 }
 
@@ -41,7 +52,7 @@ async function scrapeXhs(page, cache, rows) {
       const text = (row.innerText || '').replace(/\s+/g, ' ').trim()
       const match = /(.+?)发布于(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}\s+([\d,]+)\s+([\d,]+)\s+[\d.]+%\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)/.exec(text)
       if (!match) continue
-      out.push({ title: match[1].trim().slice(0, 60), date: match[2], exposure: match[3], views: match[4], likes: match[5], comments: match[6], saves: match[7], shares: match[9] })
+      out.push({ title: match[1].trim().slice(0, 60), date: match[2], views: match[4], likes: match[5], comments: match[6], saves: match[7], shares: match[9] })
     }
     const total = Number(/共 (\d+) 条/.exec(document.body.innerText)?.[1]) || 0
     return { total, rows: out }
@@ -55,7 +66,7 @@ async function scrapeXhs(page, cache, rows) {
   let increments = 0
   for (const note of notes.rows) {
     const current = { views: num(note.views), likes: num(note.likes), comments: num(note.comments), saves: num(note.saves), shares: num(note.shares) }
-    const key = `xhs:${note.date}:${note.title}:${num(note.exposure)}`
+    const key = `xhs:${note.date}:${note.title}`
     const previous = cache.notes[key]
     if (!previous) {
       rows.push({ platform: '小红书', date: iso(note.date), ...current })
@@ -90,6 +101,7 @@ async function scrapeBili(page, cache, rows) {
     if (isLoginWall(text)) throw new Error('B站登录失效，需要在 ego 浏览器里重新登录')
     throw new Error('B站首页没解析到昨日增量（页面结构可能变了）')
   }
+  if (data.cut !== YESTERDAY) throw new Error(`B站统计日期是 ${data.cut}，不是昨天 ${YESTERDAY}`)
   const key = `bili:${data.cut}`
   if (cache.days[key]) {
     summary.platforms['B站'] = { date: data.cut, skipped: '已写过' }
@@ -123,6 +135,7 @@ async function scrapeDouyin(page, cache, rows) {
     if (isLoginWall(text)) throw new Error('抖音登录失效，需要在 ego 浏览器里重新登录')
     throw new Error('抖音数据中心没解析到「昨天」数据（页面结构可能变了）')
   }
+  if (data.day !== YESTERDAY) throw new Error(`抖音统计日期是 ${data.day}，不是昨天 ${YESTERDAY}`)
   const key = `douyin:${data.day}`
   if (cache.days[key]) {
     summary.platforms['抖音'] = { date: data.day, skipped: '已写过' }
@@ -146,27 +159,4 @@ for (const [name, scrape] of [['小红书', scrapeXhs], ['B站', scrapeBili], ['
   }
 }
 
-if (rows.length) {
-  const gui = await task.newPage()
-  try {
-    await gui.goto(GUI_URL, { timeout: 30000 }).catch(() => {})
-    await new Promise(resolve => setTimeout(resolve, 4000))
-    const write = await gui.evaluate(async (payload) => {
-      const response = await fetch('/media-desk/ops', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-media-desk-lang': 'zh' },
-        body: JSON.stringify({ ops: payload.ops, label: payload.label }),
-      })
-      return { status: response.status, ...(await response.json().catch(() => ({}))) }
-    }, { ops: rows.map(row => ({ op: 'add_metric', itemId: null, ...row })), label: `创作中心数据 ${RUN_DATE}` })
-    if (write.status !== 200 || write.errors?.length) throw new Error(`写入工作台失败：${JSON.stringify(write).slice(0, 200)}`)
-    summary.written = rows.length
-    await fs.mkdir(dirname(CACHE_FILE), { recursive: true })
-    await fs.writeFile(CACHE_FILE, JSON.stringify(cache, null, 2), { mode: 0o600 })
-  } finally {
-    // 遗留的 DSH 页面长连接会占满同主机连接配额。
-    await gui.close().catch(() => {})
-  }
-}
-
-console.log('SCRAPE_RESULT ' + JSON.stringify(summary))
+console.log('SCRAPE_RESULT ' + JSON.stringify({ ...summary, rows, cache }))

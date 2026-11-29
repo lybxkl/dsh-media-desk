@@ -245,4 +245,7 @@ export const EN = {
   '上一次抓取还没结束，等它跑完再试': 'The previous fetch is still running. Wait for it to finish.',
   '抓取超时（5 分钟），ego 浏览器可能没开': 'Fetch timed out (5 min). The ego browser may not be running.',
   '抓取脚本没有给出结果：{tail}': 'The fetch script returned no result: {tail}',
+  '抓取脚本返回了无效数据': 'The fetch script returned invalid data',
+  '抓取脚本返回了无效缓存': 'The fetch script returned an invalid cache',
+  '创作中心数据 {date}': 'Creator-center data {date}',
 }

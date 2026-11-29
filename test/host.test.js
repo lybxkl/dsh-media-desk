@@ -173,6 +173,30 @@ test('requestRejection 旧版走鉴权服务，新版交给路由鉴权', () => 
   assert.equal(seen.headers, req.headers)
 })
 
+test('旧版 DSH 鉴权服务仍会拦截请求', async () => {
+  let handler
+  const ctx = {
+    get: name => (name === 'connection' ? { requestRejection: () => 401 } : undefined),
+    effect: fn => fn(),
+    webServer: { register: route => { handler = route.handler; return () => {} } },
+  }
+  plugin.apply(ctx)
+  const req = {
+    method: 'POST',
+    url: '/media-desk/scrape',
+    headers: { 'sec-fetch-site': 'same-origin' },
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{}') },
+  }
+  const res = {
+    statusCode: 0,
+    setHeader() {},
+    end(body = '') { this.body = body },
+  }
+  await handler(req, res)
+  assert.equal(res.statusCode, 401)
+  assert.equal(JSON.parse(res.body).error, '未授权')
+})
+
 test('scrape 路由在未安装 ego 时给出明确错误', async () => {
   let handler
   const ctx = {
