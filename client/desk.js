@@ -353,3 +353,16 @@ export function fetchInsights() {
   return request('insights')
 }
 
+export async function runScrape() {
+  try {
+    const data = await request('scrape', {})
+    setDesk({ state: data.state, canUndo: data.written ? true : snapshot.canUndo })
+    if (data.errors?.length) toast(data.errors[0], { error: true })
+    else toast(t('抓取完成：新写入 {n} 条', { n: data.written }))
+    return data
+  } catch (err) {
+    report(err)
+    return null
+  }
+}
+

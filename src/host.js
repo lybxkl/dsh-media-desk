@@ -1,7 +1,8 @@
 // dsh-media-desk host 半片：/media-desk/* 接口、文件服务和模型调用。
 import { createReadStream } from 'node:fs'
-import { execFile } from 'node:child_process'
-import { stat, writeFile } from 'node:fs/promises'
+import { execFile, spawn } from 'node:child_process'
+import { access, open, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assistantModelOverride, callModel, chatPrompts, defaultSelection, extractJson, modelInfo, modelStatus, setAssistantModel } from './ai.js'
@@ -22,6 +23,7 @@ import { localizeSamples, samplesNeedLocale } from './seed.js'
 import { createVersionCheck } from './version.js'
 
 const ASSETS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets')
+const SCRAPE_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'scrape-creator-centers.mjs')
 const MAX_JSON = 4_000_000
 const MAX_UPLOAD = 250_000_000
 const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' }
@@ -92,6 +94,44 @@ async function sendFile(req, res, file) {
 function engineLabel(ctx) {
   const info = modelInfo(ctx)
   return info ? info.label : null
+}
+
+async function runScrape(desk) {
+  if (desk.scraping) throw Object.assign(new Error(tr('上一次抓取还没结束，等它跑完再试')), { status: 409 })
+  desk.scraping = true
+  try {
+    const localBin = join(homedir(), '.local', 'bin', 'ego-browser')
+    let bin = 'ego-browser'
+    try {
+      await access(localBin)
+      bin = localBin
+    } catch {}
+    const input = await open(SCRAPE_SCRIPT, 'r')
+    try {
+      const output = await new Promise((resolve, reject) => {
+        const child = spawn(bin, ['nodejs'], { stdio: [input.fd, 'pipe', 'pipe'], env: { ...process.env, MEDIA_DESK_HOME: desk.storeRoot } })
+        let text = ''
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL')
+          reject(new Error(tr('抓取超时（5 分钟），ego 浏览器可能没开')))
+        }, 300_000)
+        child.stdout.on('data', chunk => { text += chunk })
+        child.stderr.on('data', chunk => { text += chunk })
+        child.on('error', error => {
+          clearTimeout(timer)
+          reject(error.code === 'ENOENT' ? Object.assign(new Error(tr('未找到 ego 浏览器，请先安装 ego 并登录创作平台')), { status: 503 }) : error)
+        })
+        child.on('close', () => { clearTimeout(timer); resolve(text) })
+      })
+      const match = /^SCRAPE_RESULT (\{[\s\S]+\})$/m.exec(output)
+      if (!match) throw new Error(tr('抓取脚本没有给出结果：{tail}', { tail: output.trim().slice(-300) }))
+      return JSON.parse(match[1])
+    } finally {
+      await input.close().catch(() => {})
+    }
+  } finally {
+    desk.scraping = false
+  }
 }
 
 /** 同一次故障只提醒一次，用人话说。原始错误放在模型状态的提示里。 */
@@ -399,6 +439,10 @@ async function route(ctx, store, desk, req, res) {
       return json(res, 200, { path })
     }
     case 'style/extract': return json(res, 200, await extractStyle(ctx, store, body))
+    case 'scrape': {
+      const result = await runScrape(desk)
+      return json(res, 200, { ...result, state: await store.read() })
+    }
     case 'monid/import': return json(res, 200, await importAccountRoute(ctx, store, desk, body))
     case 'settings': {
       const before = modelInfo(ctx)
@@ -475,7 +519,7 @@ export default {
       generate: (image, prompt, options) => image.source === 'tool' ? generateToolImage(ctx, image, prompt, options) : generateImage(image, prompt, options),
     })
     const monid = createMonidRunner()
-    const desk = { settings, producer, monid, versionCheck: createVersionCheck() }
+    const desk = { settings, producer, monid, versionCheck: createVersionCheck(), storeRoot: store.root }
     // 启动时恢复用户在工作台里选过的助手模型
     settings.read().then(saved => setAssistantModel(saved.assistant)).catch(() => {})
     ctx.effect(() => ctx.webServer.register({

@@ -8,7 +8,7 @@ import { assertPublicUrl, harvest, harvestText } from '../src/harvest.js'
 import { activeStyle, normalizeStyle, stylePrompts, styleToVoice } from '../src/style.js'
 import { articlePrompts, planPrompts } from '../src/ai.js'
 import { migrateState } from '../src/seed.js'
-import { requestRejection } from '../src/host.js'
+import plugin, { requestRejection } from '../src/host.js'
 import { localIntent, parseWhen } from '../src/intents.js'
 import { computeInsights, exportSkill, proposeRules } from '../src/learn.js'
 import { applyOps } from '../src/ops.js'
@@ -171,6 +171,41 @@ test('requestRejection 旧版走鉴权服务，新版交给路由鉴权', () => 
   const allowed = requestRejection({ get: () => ({ requestRejection: (r) => { seen = r; return undefined } }) }, req)
   assert.equal(allowed, undefined)
   assert.equal(seen.headers, req.headers)
+})
+
+test('scrape 路由在未安装 ego 时给出明确错误', async () => {
+  let handler
+  const ctx = {
+    get: () => undefined,
+    effect: fn => fn(),
+    webServer: { register: route => { handler = route.handler; return () => {} } },
+  }
+  const oldPath = process.env.PATH
+  const oldProfile = process.env.USERPROFILE
+  try {
+    process.env.PATH = ''
+    process.env.USERPROFILE = join(tmpdir(), 'media-desk-no-ego')
+    plugin.apply(ctx)
+    const req = {
+      method: 'POST',
+      url: '/media-desk/scrape',
+      headers: { 'sec-fetch-site': 'same-origin' },
+      async *[Symbol.asyncIterator]() { yield Buffer.from('{}') },
+    }
+    const res = {
+      statusCode: 0,
+      setHeader() {},
+      end(body = '') { this.body = body },
+    }
+    await handler(req, res)
+    assert.equal(res.statusCode, 503)
+    assert.match(JSON.parse(res.body).error, /未找到 ego 浏览器/)
+  } finally {
+    if (oldPath === undefined) delete process.env.PATH
+    else process.env.PATH = oldPath
+    if (oldProfile === undefined) delete process.env.USERPROFILE
+    else process.env.USERPROFILE = oldProfile
+  }
 })
 
 test('exportSkill 不导出示例规则和示例人物', async () => {

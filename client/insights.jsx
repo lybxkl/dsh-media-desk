@@ -1,6 +1,6 @@
 // 数据复盘。
 import React from 'react'
-import { dispatchOps, fetchInsights, learnSkills, openItem, setDesk, toast, useDesk } from './desk.js'
+import { dispatchOps, fetchInsights, learnSkills, openItem, runScrape, setDesk, toast, useDesk } from './desk.js'
 import { ConnectDialog } from './connect.jsx'
 import { EN } from './en/index.js'
 import { lang, plural, t, useLang } from './i18n.js'
@@ -159,6 +159,7 @@ export function InsightsView() {
   const [data, setData] = React.useState(null)
   const [show, setShow] = React.useState('chart')
   const [connecting, setConnecting] = React.useState(false)
+  const [scraping, setScraping] = React.useState(false)
   const accounts = useDesk(s => s.state.accounts)
   React.useEffect(() => {
     let alive = true
@@ -179,7 +180,8 @@ export function InsightsView() {
   const heroPic = bestItem && posterOf(displayItem(bestItem))
   const actions = (
     <div className="md-hero-actions">
-      <button type="button" className="md-pill is-primary" onClick={() => setConnecting(true)}><Icon name="user" size={14} />{t('导入账号数据')}</button>
+      <button type="button" className="md-pill is-primary" disabled={scraping} onClick={async () => { setScraping(true); await runScrape(); setScraping(false) }}><Icon name="refresh" size={14} />{scraping ? t('正在抓取后台数据…') : t('抓取后台数据')}</button>
+      <button type="button" className="md-pill" onClick={() => setConnecting(true)}><Icon name="user" size={14} />{t('导入账号数据')}</button>
       <button type="button" className="md-pill" onClick={() => addMetric(items)}><Icon name="plus" size={14} />{t('录入数据')}</button>
       <button type="button" className="md-pill" onClick={importCsv}><Icon name="upload" size={14} />{t('粘贴 CSV')}</button>
     </div>

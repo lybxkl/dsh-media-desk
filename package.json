@@ -53,6 +53,7 @@
     "src",
     "dist",
     "assets",
+    "scripts/scrape-creator-centers.mjs",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"

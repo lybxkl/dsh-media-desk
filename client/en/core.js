@@ -60,4 +60,7 @@ export const CORE = {
   '正在读取可用模型…': 'Loading available models…',
   '还没有已接入的模型提供方。': 'No model providers are connected yet.',
   '助手模型已切换': 'Assistant model switched',
+  '抓取后台数据': 'Fetch creator-center data',
+  '正在抓取后台数据…': 'Fetching creator-center data…',
+  '抓取完成：新写入 {n} 条': 'Fetch complete: {n} new rows',
 }
