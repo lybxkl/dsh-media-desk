@@ -184,6 +184,8 @@ https://cdn.jsdelivr.net/gh/lybxkl/dsh-media-desk@main/index.json
 
 列表里会出现「自媒体工作台」，点安装即可。索引把版本固定到 fork 仓库的一个 Git 提交，装的是这个提交里的构建产物，不依赖 npm 发布。
 
+如果你之前装的是 npm 上的 2.7.2，需要先卸载再按上面的索引装一次；npm 版和 Git 版来源不同，DSH 不会直接跨来源更新。之后的新版本可以在「发现」页直接更新。
+
 不想加索引，也可以到 [Releases](https://github.com/lybxkl/dsh-media-desk/releases/latest) 下载 `dsh-media-desk-*.tgz`，用本地文件安装。桌面版要先完全退出（⌘Q）再装，装好重新打开；网页版装好后重启 `dsh web`。终端里没有 `dsh` 的话，先在桌面版菜单里选「管理 dsh 命令」。
 
 ```bash

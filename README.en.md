@@ -168,6 +168,8 @@ https://cdn.jsdelivr.net/gh/lybxkl/dsh-media-desk@main/index.json
 
 **Media Desk** shows up in the list; install it from there. The index pins each version to a Git commit in the fork, so it installs the build from that commit without relying on an npm release.
 
+If you already installed the npm 2.7.2 build, uninstall it and install once from the index above; DSH does not update across the npm and Git sources. After that, new versions can be installed from **Discover**.
+
 Without the index, download `dsh-media-desk-*.tgz` from [Releases](https://github.com/lybxkl/dsh-media-desk/releases/latest) and install it from the local file. Quit the desktop app completely (⌘Q) first and reopen it afterwards. For the web version, restart `dsh web`. If the `dsh` command isn't available in your terminal, choose "Manage dsh command" from the desktop app's menu.
 
 ```bash
