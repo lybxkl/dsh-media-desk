@@ -1,10 +1,10 @@
-// 版本检查：比版本号、registry 挂了换镜像、结果按 TTL 缓存。
+// 版本检查：比版本号、GitHub 挂了换 CDN、结果按 TTL 缓存。
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createVersionCheck, currentVersion, isNewerRelease, parseVersion } from '../src/version.js'
 
-const NPM = 'https://registry.npmjs.org/dsh-media-desk/latest'
-const MIRROR = 'https://registry.npmmirror.com/dsh-media-desk/latest'
+const RELEASE = 'https://api.github.com/repos/lybxkl/dsh-media-desk/releases/latest'
+const FALLBACK = 'https://cdn.jsdelivr.net/gh/lybxkl/dsh-media-desk@main/package.json'
 
 function fakeFetch(answers) {
   const calls = []
@@ -12,7 +12,7 @@ function fakeFetch(answers) {
     calls.push(url)
     const answer = answers[url]
     if (answer === undefined) return { ok: false, json: async () => ({}) }
-    return { ok: true, json: async () => ({ version: answer }) }
+    return { ok: true, json: async () => ({ tag_name: answer, version: answer }) }
   }
   impl.calls = calls
   return impl
@@ -56,7 +56,7 @@ test('查挂了不抹掉上次查到的新版本', async () => {
   assert.equal(after.updateAvailable, true)
 })
 
-test('同一时刻只问一轮 registry', async () => {
+test('同一时刻只问一轮发布源', async () => {
   const calls = []
   let release
   const gate = new Promise(done => { release = done })
@@ -78,9 +78,9 @@ test('currentVersion 读得到自己的 package.json', () => {
   assert.match(currentVersion() ?? '', /^\d+\.\d+\.\d+/)
 })
 
-test('第一个 registry 就成了就用它，一小时内的第二次读走缓存', async () => {
+test('第一个发布源就成了就用它，一小时内的第二次读走缓存', async () => {
   let now = 1_000
-  const fetchImpl = fakeFetch({ [NPM]: '9.9.9' })
+  const fetchImpl = fakeFetch({ [RELEASE]: '9.9.9' })
   const check = createVersionCheck({ fetchImpl, now: () => now })
 
   const info = await check.read()
@@ -96,11 +96,11 @@ test('第一个 registry 就成了就用它，一小时内的第二次读走缓�
   assert.equal(fetchImpl.calls.length, 1)
 })
 
-test('registry 挂了换镜像；全挂时标记失败，不冒充有新版本', async () => {
-  const fallback = fakeFetch({ [MIRROR]: '9.9.9' })
+test('GitHub 挂了换 CDN；全挂时标记失败，不冒充有新版本', async () => {
+  const fallback = fakeFetch({ [FALLBACK]: '9.9.9' })
   const info = await createVersionCheck({ fetchImpl: fallback, now: () => 1_000 }).read()
   assert.equal(info.latest, '9.9.9')
-  assert.deepEqual(fallback.calls, [NPM, MIRROR])
+  assert.deepEqual(fallback.calls, [RELEASE, FALLBACK])
 
   const down = fakeFetch({})
   const failed = await createVersionCheck({ fetchImpl: down, now: () => 1_000 }).read()

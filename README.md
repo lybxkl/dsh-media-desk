@@ -12,7 +12,7 @@
 <p align="center">由小红书科技博主 <a href="https://www.xiaohongshu.com/user/profile/5faedce8000000000101c8a3"><b>蜗牛的科技笔记</b></a> 开发，一个每天要发内容的人，给自己做的工作台。</p>
 
 <p align="center">
-  <a href="https://bozhufarm.com/dsh/"><b>介绍页和安装方法</b></a> ·
+  <a href="https://github.com/lybxkl/dsh-media-desk/releases/latest"><b>Release 和安装包</b></a> ·
   <a href="#三步上手">安装</a> ·
   <a href="#要花钱吗">要花钱吗</a> ·
   <a href="#问答">问答</a> ·
@@ -23,7 +23,7 @@
   <img alt="DeepSeek Harness 0.2.x" src="https://img.shields.io/badge/DeepSeek%20Harness-0.2.x-111?style=flat-square">
   <img alt="Mac 桌面版与网页版" src="https://img.shields.io/badge/Mac%20%E6%A1%8C%E9%9D%A2%E7%89%88-%E7%BD%91%E9%A1%B5%E7%89%88-111?style=flat-square">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/MIT-%E5%BC%80%E6%BA%90-111?style=flat-square"></a>
-  <a href="https://github.com/woniuniuniu/dsh-media-desk/stargazers"><img alt="Star" src="https://img.shields.io/github/stars/woniuniuniu/dsh-media-desk?style=flat-square&color=111&label=Star"></a>
+  <a href="https://github.com/lybxkl/dsh-media-desk/stargazers"><img alt="Star" src="https://img.shields.io/github/stars/lybxkl/dsh-media-desk?style=flat-square&color=111&label=Star"></a>
 </p>
 
 <br>
@@ -173,28 +173,28 @@
 切到「发现」，添加这条索引地址（加一次就够）：
 
 ```
-https://raw.githubusercontent.com/woniuniuniu/dsh-media-desk/main/index.json
+https://raw.githubusercontent.com/lybxkl/dsh-media-desk/main/index.json
 ```
 
 GitHub 直连不通时，换成这个 CDN 镜像，代价是它最多可能比最新发布晚 12 小时：
 
 ```
-https://cdn.jsdelivr.net/gh/woniuniuniu/dsh-media-desk@main/index.json
+https://cdn.jsdelivr.net/gh/lybxkl/dsh-media-desk@main/index.json
 ```
 
-列表里会出现「自媒体工作台」，点安装即可。它装的就是同一个 npm 包 `dsh-media-desk`，索引只是省掉手输包名这一步。
+列表里会出现「自媒体工作台」，点安装即可。索引把版本固定到 fork 仓库的一个 Git 提交，装的是这个提交里的构建产物，不依赖 npm 发布。
 
-不想加索引，也可以在「插件」→「添加插件」里输入包名 `dsh-media-desk` 点安装，或者用命令行。桌面版要先完全退出（⌘Q）再装，装好重新打开；网页版装好后重启 `dsh web`。终端里没有 `dsh` 的话，先在桌面版菜单里选「管理 dsh 命令」。
+不想加索引，也可以到 [Releases](https://github.com/lybxkl/dsh-media-desk/releases/latest) 下载 `dsh-media-desk-*.tgz`，用本地文件安装。桌面版要先完全退出（⌘Q）再装，装好重新打开；网页版装好后重启 `dsh web`。终端里没有 `dsh` 的话，先在桌面版菜单里选「管理 dsh 命令」。
 
 ```bash
-dsh plugin --profile desktop add dsh-media-desk
+dsh plugin --profile desktop add "file:/绝对路径/dsh-media-desk-2.7.3.tgz"
 ```
 
 ```bash
-dsh plugin --profile web add dsh-media-desk
+dsh plugin --profile web add "file:/绝对路径/dsh-media-desk-2.7.3.tgz"
 ```
 
-**2. 更新。** 有新版本时，插件页会显示可更新，点一下就行；用命令行装的重跑一次上面的命令。工作台自己也会查 npm 上的最新版本（每小时最多一次，只读版本号）：有新版本时顶栏出现 `↑ v新版本号` 的小提示，设置底部能看到当前版本，点提示去 npm 页面看升级命令。想离线安装的话，也可以到 [Releases](https://github.com/woniuniuniu/dsh-media-desk/releases/latest) 下载 `dsh-media-desk-*.tgz`，把包名换成 `"file:$PWD/dsh-media-desk-版本号.tgz"`。
+**2. 更新。** DSH 的「发现」页会按 fork 索引里的新版本提示更新，点更新即可；工作台自己也会查 GitHub Releases（每小时最多一次，只读版本号）：有新版本时顶栏出现 `↑ v新版本号` 的小提示，设置底部能看到当前版本，点提示去 Release 页面看更新说明。用本地 tgz 装的需要重新下载安装。
 
 **3. 打开。** 侧栏会出现「自媒体工作台」。第一次看到的都是示例数据，方便你先看看每个页面长什么样；点右上角「示例数据 · 清空」，换成自己的。
 
