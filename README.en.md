@@ -331,13 +331,13 @@ Thanks to everyone who has contributed code:
 ```bash
 npm install && npm test        # host logic tests
 npm run watch                  # rebuild when client/ changes
-npm run index                  # refresh index.json after a release
+npm run index                  # generate index.json pinned to HEAD after committing a release
 scripts/dev-sandbox.sh         # run the web version in an isolated DSH_HOME
 node scripts/mock-llm.mjs      # mock text and image models, no quota used
 npm pack                       # build the installable tgz
 ```
 
-`index.json` is the plugin market index; `npm run index` refreshes its version and publish time from the latest npm release, so run it once after every release.
+`index.json` is the plugin market index; its Git source is pinned to HEAD. For each release, commit the code first, run `npm run index`, then commit the updated `index.json` so DSH can see the new version.
 
 `scripts/mock-monid.mjs` is a fake `monid` command that returns made-up content, so you can test the import flow for free. Wrap it as an executable named `monid` and put it first on your `PATH`.
 

@@ -345,13 +345,13 @@ dsh plugin --profile web add "file:/绝对路径/dsh-media-desk-2.7.3.tgz"
 ```bash
 npm install && npm test        # Host 逻辑测试
 npm run watch                  # 监听 client/ 并重新打包
-npm run index                  # 发布后更新 index.json 的版本和发布时间
+npm run index                  # 发版提交后生成 index.json，固定到当前 HEAD
 scripts/dev-sandbox.sh         # 在隔离的 DSH_HOME 里跑网页版，不碰 ~/.dsh
 node scripts/mock-llm.mjs      # 模拟文字和生图模型，不花额度
 npm pack                       # 打出可安装的 tgz
 ```
 
-`index.json` 是插件市场索引，`npm run index` 会按 npm 上的最新发布刷新里面的版本号和发布时间，所以每次发版后跑一次，索引里才是新版本。
+`index.json` 是插件市场索引，里面的 Git source 固定到当前 HEAD。每次发版先提交要发布的代码，再跑 `npm run index`，然后提交更新后的 `index.json`；这样 DSH 才能通过索引看到新版本。
 
 `scripts/mock-monid.mjs` 是假的 `monid` 命令，内容全是编的，用来不花钱测导入流程：包成名为 `monid` 的可执行文件放到 `PATH` 最前面。
 
