@@ -54,10 +54,12 @@
       },
       "versions": [
         {
-          "version": "2.7.2",
-          "publishTimestamp": 1794762732,
+          "version": "2.7.3",
+          "publishTimestamp": 1796114709,
           "source": {
-            "type": "npm"
+            "type": "git",
+            "url": "https://github.com/lybxkl/dsh-media-desk",
+            "commit": "54815661c35b2e411fef36dc6c5e56eef76516f9"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.5 <0.3.0"
